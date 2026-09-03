@@ -1,25 +1,16 @@
-FROM python:3.13-slim-bookworm
+FROM golang:1.24-alpine AS build
 
-ENV PYTHONUNBUFFERED=1 \
-    POETRY_VIRTUALENVS_CREATE=false
+WORKDIR /src
+COPY go.mod ./
+COPY cmd ./cmd
+COPY internal ./internal
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /url-shortener ./cmd/server
 
-WORKDIR /app
+FROM alpine:3.21
 
-# системные зависимости (если нужны)
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc libpq-dev curl build-essential \
-    && rm -rf /var/lib/apt/lists/*
+RUN adduser -D -H -u 10001 appuser
+COPY --from=build /url-shortener /usr/local/bin/url-shortener
+USER appuser
+EXPOSE 8000
 
-# устанавливаем последнюю версию poetry
-RUN python -m pip install --upgrade pip \
-    && python -m pip install "poetry==2.1.4"
-
-# копируем только метафайлы для кэширования слоя
-COPY pyproject.toml poetry.lock /app/
-
-# установить зависимости (без указания групп)
-RUN poetry install --no-interaction --no-ansi --no-root
-
-COPY . /app
-
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+ENTRYPOINT ["url-shortener"]
