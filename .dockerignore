@@ -1,4 +1,8 @@
 .git
+.github
 .idea
-Dockerfile
-README.md
+.env
+*.md
+*.http
+coverage.out
+tmp
