@@ -1,8 +1,66 @@
 services:
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 3s
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: url_shortener
+      POSTGRES_USER: url_shortener
+      POSTGRES_PASSWORD: url_shortener
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U url_shortener -d url_shortener"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+
   app:
     build: .
     ports:
-      - "8000:8000"
+      - "${APP_PORT:-8000}:8000"
     environment:
       PORT: "8000"
+      DATABASE_URL: postgres://url_shortener:url_shortener@postgres:5432/url_shortener?sslmode=disable
+      DATABASE_CONNECT_TIMEOUT: 5s
+      SHUTDOWN_TIMEOUT: 10s
+      REDIS_URL: redis://redis:6379/0
+      REDIRECT_CACHE_TTL: 20m
+      REDIS_TIMEOUT: 500ms
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://localhost:8000/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
     restart: unless-stopped
+
+  migrate:
+    image: migrate/migrate:v4.18.3
+    volumes:
+      - ./migrations:/migrations:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["migrate"]
+    command:
+      - -path=/migrations
+      - -database=postgres://url_shortener:url_shortener@postgres:5432/url_shortener?sslmode=disable
+      - up
+    restart: "no"
+
+volumes:
+  postgres_data:
