@@ -1,4 +1,26 @@
+# Environment and local overrides
+.env
+.env.*
+!.env.example
+
+# IDEs and editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Go build and test artifacts
 /url-shortener
 /server
+/bin/
+*.exe
 *.test
 coverage.out
+coverage.html
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.log
