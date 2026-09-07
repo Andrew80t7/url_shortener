@@ -48,6 +48,7 @@ func run(logger *slog.Logger) error {
 	urlRepository := repository.NewURLRepository(pool)
 	clickRepository := repository.NewClickRepository(pool)
 	redirectCache, err := cache.NewRedis(cfg.RedisURL, cfg.RedisTimeout)
+
 	if err != nil {
 		return fmt.Errorf("create Redis cache: %w", err)
 	}
@@ -56,6 +57,7 @@ func run(logger *slog.Logger) error {
 			logger.Warn("close Redis cache failed", "error", err)
 		}
 	}()
+
 	redisPingCtx, cancelRedisPing := context.WithTimeout(ctx, cfg.RedisTimeout)
 	if err := redirectCache.Ping(redisPingCtx); err != nil {
 		logger.Warn("Redis unavailable; redirects will use PostgreSQL", "error", err)
